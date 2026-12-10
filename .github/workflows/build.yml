@@ -34,27 +34,58 @@ jobs:
       with:
         ndk-version: r21e
 
-    - name: Download Dependencies & Patch Dobby
+    - name: Download Dependencies & Ultimate Python Patch
       run: |
         cd app/src/main/cpp
         git clone https://github.com/ocornut/imgui.git imgui
         git clone https://github.com/jmpews/Dobby.git Dobby
         
-        # --- KESİN ÇÖZÜM: ASSEMBLY YAMASI ---
-        ASM_FILE="Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm"
-        
-        if [ -f "$ASM_FILE" ]; then
-          echo "Dobby Assembly dosyasi bulundu, tamir ediliyor..."
-          # 1. Dobby'nin kendi içindeki yazım hatasını düzelt
-          sed -i 's/ccommon_closure_bridge_handler/common_closure_bridge_handler/g' "$ASM_FILE"
-          # 2. Modern Clang (NDK 21+) için Global Offset Table (:got:) formatina cevir
-          sed -i 's/adrp x17, common_closure_bridge_handler@PAGE/adrp x17, :got:common_closure_bridge_handler/g' "$ASM_FILE"
-          sed -i 's/add x17, x17, common_closure_bridge_handler@PAGEOFF/ldr x17, [x17, :got_lo12:common_closure_bridge_handler]/g' "$ASM_FILE"
-          echo "Basarili!"
-        else
-          echo "HATA: Assembly dosyasi bulunamadi!"
-          exit 1
-        fi
+        # --- KUSURSUZ PYTHON REGEX YAMASI ---
+        cat << 'EOF' > patch.py
+        import os
+        import re
+
+        # 1. Assembly Dosyasını Yamala
+        asm_path = 'Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm'
+        if os.path.exists(asm_path):
+            with open(asm_path, 'r') as f:
+                asm = f.read()
+            
+            asm = asm.replace('ccommon_closure_bridge_handler', 'common_closure_bridge_handler')
+            
+            # Regex ile boşlukları umursamadan satırı bul ve değiştir
+            asm = re.sub(r'adrp\s+x17,\s*common_closure_bridge_handler@PAGE', 'adrp x17, :got:common_closure_bridge_handler', asm)
+            asm = re.sub(r'add\s+x17,\s*x17,\s*common_closure_bridge_handler@PAGEOFF', 'ldr x17, [x17, :got_lo12:common_closure_bridge_handler]', asm)
+            
+            with open(asm_path, 'w') as f:
+                f.write(asm)
+            print("ASM patched successfully.")
+
+        # 2. Header Dosyasını Yamala (OSMemory Bağımlılığını Yok Et)
+        header_path = 'Dobby/common/os_arch_features.h'
+        if os.path.exists(header_path):
+            with open(header_path, 'r') as f:
+                header = f.read()
+            
+            if '#include <sys/mman.h>' not in header:
+                header = '#include <sys/mman.h>\n#include <unistd.h>\n' + header
+            
+            # OSMemory fonksiyonlarını C'nin standart fonksiyonlarıyla değiştir
+            header = header.replace('OSMemory::PageSize()', 'sysconf(_SC_PAGESIZE)')
+            
+            # SetPermission fonksiyonunu mprotect() ile değiştir
+            header = re.sub(r'OSMemory::SetPermission\((.*?),\s*(.*?),\s*kReadExecute\)', r'mprotect(\1, \2, PROT_READ | PROT_EXEC) == 0', header)
+            
+            # kReadExecute kalmışsa onu da temizle
+            header = header.replace('kReadExecute', '(PROT_READ | PROT_EXEC)')
+                
+            with open(header_path, 'w') as f:
+                f.write(header)
+            print("Header patched successfully.")
+        EOF
+
+        python3 patch.py
+        rm patch.py
 
     - name: Build C++ Mod Menu
       run: |

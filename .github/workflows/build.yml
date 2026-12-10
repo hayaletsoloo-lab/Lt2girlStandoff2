@@ -34,9 +34,11 @@ jobs:
       with:
         ndk-version: r25c
 
-    - name: Download ImGui Library
+    - name: Download Dependencies (ImGui & Dobby)
       run: |
-        git clone https://github.com/ocornut/imgui.git app/src/main/cpp/imgui
+        cd app/src/main/cpp
+        git clone https://github.com/ocornut/imgui.git imgui
+        git clone https://github.com/jmpews/Dobby.git Dobby
 
     - name: Build C++ Mod Menu
       run: |
@@ -48,5 +50,5 @@ jobs:
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Standoff2-Cpp-Base
+        name: Standoff2-Cpp-Hooked
         path: app/src/main/cpp/build/libmodmenu.so

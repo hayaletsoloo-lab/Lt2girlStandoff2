@@ -13,12 +13,12 @@ add_library( imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 
-# ShadowHook - ANA DİZİN OLARAK AYARLANDI
+# ShadowHook (İşte Doğru Yol: ShadowHook/shadowhook)
 set(SHADOWHOOK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ShadowHook)
-add_subdirectory(${SHADOWHOOK_DIR} shadowhook_build)
+add_subdirectory(${SHADOWHOOK_DIR}/shadowhook shadowhook_build)
 
-# Header dosyaları için yol
-include_directories(${SHADOWHOOK_DIR}/shadowhook/src)
+# Header dosyalarını bağla
+target_include_directories(modmenu PRIVATE ${SHADOWHOOK_DIR}/shadowhook/src)
 
 add_library(modmenu SHARED main.cpp menu.cpp)
 

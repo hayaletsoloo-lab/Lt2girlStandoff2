@@ -21,6 +21,14 @@ if(NOT EXISTS ${SHADOWHOOK_ROOT}/CMakeLists.txt)
 endif()
 add_subdirectory(${SHADOWHOOK_ROOT} shadowhook_build)
 
+# ShadowHook kendi CMake'inde -Werror + -Weverything kullaniyor. Yeni NDK clang'i
+# (declaration-after-statement, unsafe-buffer-usage) yuzunden bunlari hata sayiyor.
+# Bu satirlar CMake'in ekledigi bayraklardan SONRA geldigi icin onlari ezer.
+target_compile_options(shadowhook PRIVATE -w -Wno-error)
+if(TARGET shadowhook_nothing)
+    target_compile_options(shadowhook_nothing PRIVATE -w -Wno-error)
+endif()
+
 add_library(modmenu SHARED main.cpp menu.cpp)
 
 # target_include_directories, add_library(modmenu) satirindan SONRA olmak zorunda

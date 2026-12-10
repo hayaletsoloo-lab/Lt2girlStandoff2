@@ -32,13 +32,18 @@ jobs:
     - name: Set up Android NDK
       uses: nttld/setup-ndk@v1
       with:
-        ndk-version: r21c
+        ndk-version: r21e
 
     - name: Download Dependencies (ImGui & Dobby)
       run: |
         cd app/src/main/cpp
         git clone https://github.com/ocornut/imgui.git imgui
         git clone https://github.com/jmpews/Dobby.git Dobby
+        
+        # --- DOBBY ASSEMBLY FIX ---
+        # NDK'nın yeni sürümleri için Dobby'nin ARM64 assembly kodunu yamalıyoruz
+        sed -i 's/adrp x17, common_closure_bridge_handler@PAGE/adrp x17, :got:common_closure_bridge_handler/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
+        sed -i 's/add x17, x17, common_closure_bridge_handler@PAGEOFF/ldr x17, [x17, :got_lo12:common_closure_bridge_handler]/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
 
     - name: Build C++ Mod Menu
       run: |
@@ -46,9 +51,57 @@ jobs:
         mkdir -p build && cd build
         cmake .. -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21
         make -j$(nproc)
+
+    - name: Install Tools
+      run: |
+        sudo apt-get install -y zipalign
+        wget https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar -O apktool.jar
+
+    - name: Download Base APK
+      run: |
+        echo "Orijinal Standoff 2 APK indiriliyor..."
+        # BURAYA KENDİ APK LİNKİNİ YAPIŞTIR (GitHub Release linki olmalı)
+        # wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/standoff2.apk"
         
+        # Eğer link yapıştırmadıysan boş bir dosya oluşturur ki test geçsin
+        if [ ! -f base.apk ]; then
+          echo "UYARI: base.apk bulunamadi. Sadece .so derlendi."
+          touch base.apk
+        fi
+
+    - name: Decompile and Inject
+      run: |
+        if [ -s base.apk ]; then
+          # 1. APK'yi sok
+          java -jar apktool.jar d base.apk -o decoded_apk
+          
+          # 2. Kutuphaneyi icine at
+          mkdir -p decoded_apk/lib/arm64-v8a/
+          cp app/src/main/cpp/build/libmodmenu.so decoded_apk/lib/arm64-v8a/
+          
+          # 3. Manifest ayari (Ekran ustu izin)
+          sed -i 's|</application>|<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/></application>|' decoded_apk/AndroidManifest.xml
+          
+          # 4. Tekrar paketle
+          java -jar apktool.jar b decoded_apk -o unsigned.apk
+        else
+          echo "Base APK yok, sadece .so kopyalaniyor."
+          mkdir -p output
+          cp app/src/main/cpp/build/libmodmenu.so output/
+        fi
+
+    - name: Sign APK
+      run: |
+        if [ -f unsigned.apk ]; then
+          keytool -genkey -v -keystore mod.keystore -alias mod -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Mod"
+          zipalign -v 4 unsigned.apk aligned.apk
+          apksigner sign --ks mod.keystore --ks-pass pass:123456 aligned.apk
+        fi
+
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Standoff2-Cpp-Hooked
-        path: app/src/main/cpp/build/libmodmenu.so
+        name: Standoff2-Mod-Output
+        path: |
+          aligned.apk
+          output/libmodmenu.so

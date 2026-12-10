@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("modmenu")
 
-# ImGui kaynak dosyalarını ekle
+# ImGui
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
 add_library( imgui STATIC
     ${IMGUI_DIR}/imgui.cpp
@@ -11,8 +11,11 @@ add_library( imgui STATIC
     ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
     ${IMGUI_DIR}/backends/imgui_impl_android.cpp
 )
-
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+
+# Dobby
+set(DOBBY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Dobby)
+add_subdirectory(${DOBBY_DIR} dobby_build)
 
 add_library(
         modmenu
@@ -29,9 +32,11 @@ find_library(EGL-lib EGL)
 target_link_libraries(
         modmenu
         imgui
+        dobby
         ${log-lib}
         ${GLESv2-lib}
         ${android-lib}
         ${EGL-lib}
         GLESv3
+        dl
 )

@@ -45,7 +45,7 @@ jobs:
     - name: Download Base APK
       run: |
         echo "Orijinal Standoff 2 APK indiriliyor..."
-        wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/com.axlebolt.standoff2.apk"
+        wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/tag/1.0"
         
         if [ ! -s base.apk ]; then
           echo "HATA: base.apk indirilemedi! Link yanlis."

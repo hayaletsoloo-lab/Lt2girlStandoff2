@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.18.1)
 project("modmenu")
 
-# ImGui
+# ImGui (workflow cpp/imgui altina clone ediyor)
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/imgui)
 add_library( imgui STATIC
     ${IMGUI_DIR}/imgui.cpp
@@ -13,14 +13,18 @@ add_library( imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 
-# ShadowHook (İşte Doğru Yol: ShadowHook/shadowhook)
-set(SHADOWHOOK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ShadowHook)
-add_subdirectory(${SHADOWHOOK_DIR}/shadowhook shadowhook_build)
-
-# Header dosyalarını bağla
-target_include_directories(modmenu PRIVATE ${SHADOWHOOK_DIR}/shadowhook/src)
+# ShadowHook (workflow cpp/ShadowHook altina clone ediyor).
+# Kutuphanenin CMakeLists.txt dosyasi repo kokunde degil, shadowhook/src/main/cpp icinde.
+set(SHADOWHOOK_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/ShadowHook/shadowhook/src/main/cpp)
+if(NOT EXISTS ${SHADOWHOOK_ROOT}/CMakeLists.txt)
+    message(FATAL_ERROR "ShadowHook CMakeLists.txt bulunamadi: ${SHADOWHOOK_ROOT}")
+endif()
+add_subdirectory(${SHADOWHOOK_ROOT} shadowhook_build)
 
 add_library(modmenu SHARED main.cpp menu.cpp)
+
+# target_include_directories, add_library(modmenu) satirindan SONRA olmak zorunda
+target_include_directories(modmenu PRIVATE ${SHADOWHOOK_ROOT}/include)
 
 find_library(log-lib log)
 find_library(GLESv2-lib GLESv2)

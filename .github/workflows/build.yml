@@ -39,25 +39,38 @@ jobs:
 
     - name: Install Tools
       run: |
-        sudo apt-get install -y zipalign
+        sudo apt-get install -y zipalign apksigner
         wget https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar -O apktool.jar
 
     - name: Download Base APK
       run: |
         echo "Orijinal Standoff 2 APK indiriliyor..."
-        wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/tag/1.0"
-        
+        wget --tries=3 -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/com.axlebolt.standoff2.apk"
+
+        echo "--- base.apk bilgisi ---"
+        ls -l base.apk
+        file base.apk
+
         if [ ! -s base.apk ]; then
-          echo "HATA: base.apk indirilemedi! Link yanlis."
+          echo "HATA: base.apk bos! Release dosyasi yok ya da link yanlis."
           exit 1
         fi
+
+        if ! unzip -tq base.apk > /dev/null 2>&1; then
+          echo "HATA: base.apk gecerli bir APK (zip) degil. Yarim inmis/yuklenmis olabilir ya da HTML sayfasi olabilir."
+          echo "--- dosyanin ilk 300 bayti ---"
+          head -c 300 base.apk
+          echo
+          exit 1
+        fi
+        echo "base.apk gecerli."
 
     - name: Decompile and Inject
       run: |
         java -jar apktool.jar d base.apk -o decoded_apk
         mkdir -p decoded_apk/lib/arm64-v8a/
         cp app/src/main/cpp/build/libmodmenu.so decoded_apk/lib/arm64-v8a/
-        sed -i 's|</application>|<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/></application>|' decoded_apk/AndroidManifest.xml
+        sed -i 's|<application|<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><application|' decoded_apk/AndroidManifest.xml
         java -jar apktool.jar b decoded_apk -o unsigned.apk
 
     - name: Sign APK

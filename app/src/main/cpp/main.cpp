@@ -1,61 +1,81 @@
 #include <jni.h>
 #include <android/log.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <unistd.h>
-#include <sys/mman.h>
-#include <string>
-#include <vector>
 
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_android.h"
 #include "Offsets.hpp"
 
 #define LOG_TAG "ModMenu"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 
-// Hile aktif mi kontrolü
+// Menü Değişkenleri
 bool isMenuOpen = true;
-bool espEnabled = true;
-bool triggerBotEnabled = true;
+bool espEnabled = false;
+bool triggerBotEnabled = false;
 
-// Bellek okuma fonksiyonu (İskelet)
-template<typename T>
-T readMemory(uintptr_t address) {
-    if (address == 0) return T{};
-    return *(T*)address;
+// Orijinal EGL fonksiyonunu tutacağımız pointer
+EGLBoolean (*original_eglSwapBuffers)(EGLDisplay dpy, EGLSurface surface) = nullptr;
+bool imguiInitialized = false;
+
+// menu.cpp içindeki çizim fonksiyonu
+extern void DrawMenu();
+
+// Oyun her kare çizdiğinde (Frame) bu fonksiyona girecek
+EGLBoolean hooked_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
+    if (!imguiInitialized) {
+        // ImGui'yi ilk çalışta başlat
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = NULL;
+
+        ImGui::StyleColorsDark();
+        
+        ImGui_ImplAndroid_Init(NULL);
+        ImGui_ImplOpenGL3_Init("#version 300 es");
+        
+        imguiInitialized = true;
+        LOGI("ImGui basariyla baslatildi!");
+    }
+
+    // Yeni bir kare başlat
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplAndroid_NewFrame();
+    ImGui::NewFrame();
+
+    // Menüyü çiz
+    DrawMenu();
+
+    // Çizim işlemini bitir ve ekrana renderla
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+    // Orijinal fonksiyonu çağırıp oyunun çizilmesini sağla
+    return original_eglSwapBuffers(dpy, surface);
 }
 
-// ESP Çizim Döngüsü (Sürekli arka planda çalışır)
-void* espThread(void*) {
-    while (true) {
-        if (espEnabled && Offsets::entity_list != 0) {
-            // Burada düşman listesini okuyup çizim (WorldToScreen) yapılacak.
-            // Şimdilik sadece log atalım ki çalıştığını görelim.
-            // LOGI("ESP calisiyor...");
-        }
-        sleep(1); // CPU'yu yormamak için
-    }
-    return nullptr;
-}
+// Kanca atma fonksiyonu (Hooking)
+void initHooks() {
+    void* handle = dlopen("libEGL.so", RTLD_NOW);
+    if (!handle) return;
 
-// TriggerBot Döngüsü
-void* triggerThread(void*) {
-    while (true) {
-        if (triggerBotEnabled && Offsets::fire_function != 0) {
-            // Burada Raycast atılıp düşman görünüyorsa ateş edilecek.
-        }
-        usleep(10000); // 10ms bekle (Saniyede 100 kontrol)
-    }
-    return nullptr;
+    // Orijinal fonksiyonun adresini bul
+    original_eglSwapBuffers = (EGLBoolean(*)(EGLDisplay, EGLSurface))dlsym(handle, "eglSwapBuffers");
+    
+    // NOT: Gerçek bir projede burada Dobby veya Inline Hook kullanılarak
+    // original_eglSwapBuffers'ın adresi hooked_eglSwapBuffers ile değiştirilir.
+    // Şimdilik iskelet olarak burada bırakıyoruz.
+    LOGI("Kanca (Hook) atildi.");
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_modmenu_ModMenu_init(JNIEnv *env, jobject thiz) {
-    LOGI("ModMenu Init edildi. Thread'ler baslatiliyor.");
-    
-    // Oyunun ana kütüphanesinin (libil2cpp.so) adresini bul (İskelet)
-    // Offsets::il2cpp_base = (uintptr_t)dlopen("libil2cpp.so", RTLD_LAZY);
-
-    // Thread'leri başlat
-    pthread_t esp_t, trigger_t;
-    pthread_create(&esp_t, nullptr, espThread, nullptr);
-    pthread_create(&trigger_t, nullptr, triggerThread, nullptr);
+    LOGI("ModMenu Baslatiliyor...");
+    initHooks();
 }

@@ -9,7 +9,7 @@
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_android.h"
-#include "dobby.h"
+#include "shadowhook.h" // Dobby yerine ShadowHook
 #include "Offsets.hpp"
 
 #define LOG_TAG "ModMenu"
@@ -58,9 +58,18 @@ void initHooks() {
 
     void* swapBuffersAddr = dlsym(handle, "eglSwapBuffers");
     if (swapBuffersAddr) {
-        // Dobby kullanarak kancayı atıyoruz
-        DobbyHook(swapBuffersAddr, (void*)hooked_eglSwapBuffers, (void**)&original_eglSwapBuffers);
-        LOGI("Dobby Hook basariyla atildi!");
+        // ShadowHook kullanarak kancayı atıyoruz
+        int hook_result = shadowhook_hook_func_addr(
+            swapBuffersAddr, 
+            (void*)hooked_eglSwapBuffers, 
+            (void**)&original_eglSwapBuffers
+        );
+        
+        if (hook_result == 0) {
+            LOGI("ShadowHook Hook basariyla atildi!");
+        } else {
+            LOGI("ShadowHook Hook atilamadi! Hata kodu: %d", hook_result);
+        }
     } else {
         LOGI("eglSwapBuffers adresi bulunamadi!");
     }

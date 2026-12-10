@@ -50,6 +50,13 @@ EGLBoolean hooked_eglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 }
 
 void initHooks() {
+    // ShadowHook hook atmadan once init edilmek zorunda
+    int init_result = shadowhook_init(SHADOWHOOK_MODE_SHARED, false);
+    if (init_result != 0) {
+        LOGI("shadowhook_init basarisiz: %d - %s", init_result, shadowhook_to_errmsg(init_result));
+        return;
+    }
+
     void* handle = dlopen("libEGL.so", RTLD_NOW);
     if (!handle) {
         LOGI("libEGL.so bulunamadi!");
@@ -58,17 +65,18 @@ void initHooks() {
 
     void* swapBuffersAddr = dlsym(handle, "eglSwapBuffers");
     if (swapBuffersAddr) {
-        // ShadowHook kullanarak kancayı atıyoruz
-        int hook_result = shadowhook_hook_func_addr(
-            swapBuffersAddr, 
-            (void*)hooked_eglSwapBuffers, 
+        // shadowhook_hook_func_addr stub (void*) dondurur, basarisizsa NULL
+        void* stub = shadowhook_hook_func_addr(
+            swapBuffersAddr,
+            (void*)hooked_eglSwapBuffers,
             (void**)&original_eglSwapBuffers
         );
-        
-        if (hook_result == 0) {
+
+        if (stub != nullptr) {
             LOGI("ShadowHook Hook basariyla atildi!");
         } else {
-            LOGI("ShadowHook Hook atilamadi! Hata kodu: %d", hook_result);
+            int err = shadowhook_get_errno();
+            LOGI("ShadowHook Hook atilamadi! Hata kodu: %d - %s", err, shadowhook_to_errmsg(err));
         }
     } else {
         LOGI("eglSwapBuffers adresi bulunamadi!");

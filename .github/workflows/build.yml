@@ -18,79 +18,17 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Cache NDK & Dependencies
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-          ~/.android
-        key: ${{ runner.os }}-ndk-cache-${{ hashFiles('**/CMakeLists.txt') }}
-        restore-keys: |
-          ${{ runner.os }}-ndk-cache-
-
     - name: Set up Android NDK
       uses: nttld/setup-ndk@v1
       with:
         ndk-version: r21e
 
-    - name: Download Dependencies & Ultimate Python Patch
+    - name: Download Dependencies
       run: |
         cd app/src/main/cpp
         git clone https://github.com/ocornut/imgui.git imgui
-        git clone https://github.com/jmpews/Dobby.git Dobby
-        
-        # --- KESİN ÇÖZÜM: SATIR SATIR OKUMA VE YAZMA ---
-        cat << 'EOF' > patch.py
-        import os
-
-        # 1. Assembly Dosyasını Yamala
-        asm_path = 'Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm'
-        if os.path.exists(asm_path):
-            with open(asm_path, 'r') as f:
-                lines = f.readlines()
-            
-            new_lines = []
-            for line in lines:
-                # ccommon yazım hatasını düzelt
-                line = line.replace('ccommon_closure_bridge_handler', 'common_closure_bridge_handler')
-                
-                # Eğer satırda 'adrp' ve 'common_closure_bridge_handler' varsa, direkt değiştir
-                if 'adrp' in line and 'common_closure_bridge_handler' in line:
-                    new_lines.append('adrp x17, :got:common_closure_bridge_handler\n')
-                # Eğer satırda 'add' ve 'common_closure_bridge_handler' varsa, direkt değiştir
-                elif 'add' in line and 'common_closure_bridge_handler' in line:
-                    new_lines.append('ldr x17, [x17, :got_lo12:common_closure_bridge_handler]\n')
-                else:
-                    new_lines.append(line)
-                    
-            with open(asm_path, 'w') as f:
-                f.writelines(new_lines)
-            print("ASM patched line by line.")
-
-        # 2. Header Dosyasını Yamala
-        header_path = 'Dobby/common/os_arch_features.h'
-        if os.path.exists(header_path):
-            with open(header_path, 'r') as f:
-                header = f.read()
-            
-            if '#include <sys/mman.h>' not in header:
-                header = '#include <sys/mman.h>\n#include <unistd.h>\n' + header
-            
-            header = header.replace('OSMemory::PageSize()', 'sysconf(_SC_PAGESIZE)')
-            header = header.replace('!OSMemory::SetPermission(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC))', 'mprotect(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC)) != 0')
-            header = header.replace('OSMemory::SetPermission(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC))', 'mprotect(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC)) == 0')
-            header = header.replace('kReadExecute', '(PROT_READ | PROT_EXEC)')
-            header = header.replace('OSMemory::SetPermission(', 'mprotect(')
-            header = header.replace('OSMemory', '/*OSMemory*/') 
-                
-            with open(header_path, 'w') as f:
-                f.write(header)
-            print("Header patched line by line.")
-        EOF
-
-        python3 patch.py
-        rm patch.py
+        # Dobby yerine ShadowHook indiriyoruz
+        git clone https://github.com/bytedance/android-inline-hook.git ShadowHook
 
     - name: Build C++ Mod Menu
       run: |
@@ -107,11 +45,10 @@ jobs:
     - name: Download Base APK
       run: |
         echo "Orijinal Standoff 2 APK indiriliyor..."
-        # BURAYA KENDİ APK LİNKİNİ YAPIŞTIR (GitHub Release linki)
         wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/com.axlebolt.standoff2.apk"
         
         if [ ! -s base.apk ]; then
-          echo "HATA: base.apk indirilemedi! Link yanlis veya erisilemiyor."
+          echo "HATA: base.apk indirilemedi! Link yanlis."
           exit 1
         fi
 

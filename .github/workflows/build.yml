@@ -40,10 +40,9 @@ jobs:
         git clone https://github.com/ocornut/imgui.git imgui
         git clone https://github.com/jmpews/Dobby.git Dobby
         
-        # --- DOBBY ASSEMBLY FIX ---
-        # NDK'nın yeni sürümleri için Dobby'nin ARM64 assembly kodunu yamalıyoruz
-        sed -i 's/adrp x17, common_closure_bridge_handler@PAGE/adrp x17, :got:common_closure_bridge_handler/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
-        sed -i 's/add x17, x17, common_closure_bridge_handler@PAGEOFF/ldr x17, [x17, :got_lo12:common_closure_bridge_handler]/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
+        # --- DOBBY ASSEMBLY FIX (ccommon Typo Fix) ---
+        sed -i 's/adrp x17, ccommon_closure_bridge_handler@PAGE/adrp x17, :got:ccommon_closure_bridge_handler/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
+        sed -i 's/add x17, x17, ccommon_closure_bridge_handler@PAGEOFF/ldr x17, [x17, :got_lo12:ccommon_closure_bridge_handler]/g' Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm
 
     - name: Build C++ Mod Menu
       run: |
@@ -63,7 +62,7 @@ jobs:
         # BURAYA KENDİ APK LİNKİNİ YAPIŞTIR (GitHub Release linki olmalı)
         # wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/standoff2.apk"
         
-        # Eğer link yapıştırmadıysan boş bir dosya oluşturur ki test geçsin
+        # Link yapıştırılmadıysa testin geçmesi için boş dosya oluşturur
         if [ ! -f base.apk ]; then
           echo "UYARI: base.apk bulunamadi. Sadece .so derlendi."
           touch base.apk

@@ -62,12 +62,18 @@ jobs:
             with open(header_path, 'r') as f:
                 header = f.read()
             
-            # Include'u değiştir
-            header = header.replace('#include "common/os_memory.h"', '#include <sys/mman.h>\n#include <unistd.h>')
+            # Android/NDK builds need the POSIX memory and page-size declarations.
+            if '#include <sys/mman.h>' not in header:
+                header = '#include <sys/mman.h>\n' + header
+            if '#include <unistd.h>' not in header:
+                header = '#include <unistd.h>\n' + header
             
             # OSMemory kullanımını sistemin mprotect fonksiyonu ile değiştir
+            header = header.replace(
+                'if (!OSMemory::SetPermission(page, OSMemory::PageSize(), kReadExecute)) {',
+                'if (mprotect(page, sysconf(_SC_PAGESIZE), PROT_READ | PROT_EXEC) != 0) {'
+            )
             header = header.replace('OSMemory::PageSize()', 'sysconf(_SC_PAGESIZE)')
-            header = header.replace('OSMemory::SetPermission(page, sysconf(_SC_PAGESIZE), kReadExecute)', 'mprotect(page, sysconf(_SC_PAGESIZE), PROT_READ | PROT_EXEC) == 0')
             
             with open(header_path, 'w') as f:
                 f.write(header)

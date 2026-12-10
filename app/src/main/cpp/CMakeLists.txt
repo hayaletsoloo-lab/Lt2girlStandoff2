@@ -13,16 +13,12 @@ add_library( imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 
-# Dobby
-set(DOBBY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Dobby)
-add_subdirectory(${DOBBY_DIR} dobby_build)
+# ShadowHook
+set(SHADOWHOOK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ShadowHook)
+add_subdirectory(${SHADOWHOOK_DIR} shadowhook_build)
+include_directories(${SHADOWHOOK_DIR}/shadowhook/src)
 
-add_library(
-        modmenu
-        SHARED
-        main.cpp
-        menu.cpp
-)
+add_library(modmenu SHARED main.cpp menu.cpp)
 
 find_library(log-lib log)
 find_library(GLESv2-lib GLESv2)
@@ -32,7 +28,7 @@ find_library(EGL-lib EGL)
 target_link_libraries(
         modmenu
         imgui
-        dobby
+        shadowhook
         ${log-lib}
         ${GLESv2-lib}
         ${android-lib}

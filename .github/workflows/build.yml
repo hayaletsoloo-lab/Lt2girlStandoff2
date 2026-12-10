@@ -34,30 +34,28 @@ jobs:
       with:
         ndk-version: r21e
 
-    - name: Download Dependencies & Auto-Patch Dobby
+    - name: Download Dependencies & Ultimate Patch
       run: |
         cd app/src/main/cpp
         git clone https://github.com/ocornut/imgui.git imgui
         git clone https://github.com/jmpews/Dobby.git Dobby
         
-        # --- OTOMATİK YAMA SCRIPTİ ---
+        # --- KUSURSUZ YAMA SCRIPTİ ---
         cat << 'EOF' > patch_dobby.py
         import os
         import shutil
 
-        # 1. Assembly dosyasındaki yazım hatasını ve adresleme hatasını düzelt
+        # 1. Assembly dosyasındaki adresleme hatasını düzelt
         asm_path = 'Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm'
         if os.path.exists(asm_path):
             with open(asm_path, 'r') as f:
                 asm = f.read()
-            
             asm = asm.replace('ccommon_closure_bridge_handler', 'common_closure_bridge_handler')
             asm = asm.replace('adrp x17, common_closure_bridge_handler@PAGE', 'adrp x17, :got:common_closure_bridge_handler')
             asm = asm.replace('add x17, x17, common_closure_bridge_handler@PAGEOFF', 'ldr x17, [x17, :got_lo12:common_closure_bridge_handler]')
-            
             with open(asm_path, 'w') as f:
                 f.write(asm)
-            print("Dobby Assembly patched.")
+            print("Assembly patched.")
 
         # 2. Eksik olan os_memory.h dosyasını bul ve kopyala
         src_os_mem = 'Dobby/source/Backend/UserMode/PlatformUtil/OSMemory.h'
@@ -68,16 +66,17 @@ jobs:
             shutil.copy(src_os_mem, dst_os_mem)
             print("os_memory.h copied.")
         else:
-            print("WARNING: OSMemory.h not found.")
+            print("WARNING: OSMemory.h not found!")
 
-        # 3. os_arch_features.h dosyasındaki tanımları ekle
+        # 3. os_arch_features.h dosyasını düzelt
         header_path = 'Dobby/common/os_arch_features.h'
         if os.path.exists(header_path):
             with open(header_path, 'r') as f:
                 header = f.read()
             
-            if '#include <sys/mman.h>' not in header:
-                header = '#include <sys/mman.h>\n#include <unistd.h>\n#ifndef kReadExecute\n#define kReadExecute (PROT_READ | PROT_EXEC)\n#endif\n' + header
+            # Sadece include ekle, kReadExecute makrosuna KESİNLİKLE DOKUNMA
+            if '#include "common/os_memory.h"' not in header:
+                header = '#include "common/os_memory.h"\n' + header
                 
             with open(header_path, 'w') as f:
                 f.write(header)
@@ -102,7 +101,7 @@ jobs:
     - name: Download Base APK
       run: |
         echo "Orijinal Standoff 2 APK indiriliyor..."
-        # BURAYA KENDİ APK LİNKİNİ YAPIŞTIR
+        # BURAYA KENDİ APK LİNKİNİ YAPIŞTIR (GitHub Release linki)
         wget -O base.apk "https://github.com/hayaletsoloo-lab/Lt2girlStandoff2/releases/download/v1.0/com.axlebolt.standoff2.apk"
         
         if [ ! -s base.apk ]; then

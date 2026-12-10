@@ -29,6 +29,10 @@ if(TARGET shadowhook_nothing)
     target_compile_options(shadowhook_nothing PRIVATE -w -Wno-error)
 endif()
 
+# Yeni lld, version script'te tanimsiz sembol (arm32 glue) gorunce hata veriyor.
+# arm64 build'de bu semboller yok, o yuzden bu kontrolu kapatiyoruz.
+target_link_options(shadowhook PRIVATE -Wl,--undefined-version)
+
 add_library(modmenu SHARED main.cpp menu.cpp)
 
 # target_include_directories, add_library(modmenu) satirindan SONRA olmak zorunda

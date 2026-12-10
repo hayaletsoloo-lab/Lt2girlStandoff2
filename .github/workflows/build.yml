@@ -40,28 +40,35 @@ jobs:
         git clone https://github.com/ocornut/imgui.git imgui
         git clone https://github.com/jmpews/Dobby.git Dobby
         
-        # --- KUSURSUZ PYTHON REGEX YAMASI ---
+        # --- KESİN ÇÖZÜM: SATIR SATIR OKUMA VE YAZMA ---
         cat << 'EOF' > patch.py
         import os
-        import re
 
         # 1. Assembly Dosyasını Yamala
         asm_path = 'Dobby/source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm'
         if os.path.exists(asm_path):
             with open(asm_path, 'r') as f:
-                asm = f.read()
+                lines = f.readlines()
             
-            asm = asm.replace('ccommon_closure_bridge_handler', 'common_closure_bridge_handler')
-            
-            # Regex ile boşlukları umursamadan satırı bul ve değiştir
-            asm = re.sub(r'adrp\s+x17,\s*common_closure_bridge_handler@PAGE', 'adrp x17, :got:common_closure_bridge_handler', asm)
-            asm = re.sub(r'add\s+x17,\s*x17,\s*common_closure_bridge_handler@PAGEOFF', 'ldr x17, [x17, :got_lo12:common_closure_bridge_handler]', asm)
-            
+            new_lines = []
+            for line in lines:
+                # ccommon yazım hatasını düzelt
+                line = line.replace('ccommon_closure_bridge_handler', 'common_closure_bridge_handler')
+                
+                # Eğer satırda 'adrp' ve 'common_closure_bridge_handler' varsa, direkt değiştir
+                if 'adrp' in line and 'common_closure_bridge_handler' in line:
+                    new_lines.append('adrp x17, :got:common_closure_bridge_handler\n')
+                # Eğer satırda 'add' ve 'common_closure_bridge_handler' varsa, direkt değiştir
+                elif 'add' in line and 'common_closure_bridge_handler' in line:
+                    new_lines.append('ldr x17, [x17, :got_lo12:common_closure_bridge_handler]\n')
+                else:
+                    new_lines.append(line)
+                    
             with open(asm_path, 'w') as f:
-                f.write(asm)
-            print("ASM patched successfully.")
+                f.writelines(new_lines)
+            print("ASM patched line by line.")
 
-        # 2. Header Dosyasını Yamala (OSMemory Bağımlılığını Yok Et)
+        # 2. Header Dosyasını Yamala
         header_path = 'Dobby/common/os_arch_features.h'
         if os.path.exists(header_path):
             with open(header_path, 'r') as f:
@@ -70,18 +77,16 @@ jobs:
             if '#include <sys/mman.h>' not in header:
                 header = '#include <sys/mman.h>\n#include <unistd.h>\n' + header
             
-            # OSMemory fonksiyonlarını C'nin standart fonksiyonlarıyla değiştir
             header = header.replace('OSMemory::PageSize()', 'sysconf(_SC_PAGESIZE)')
-            
-            # SetPermission fonksiyonunu mprotect() ile değiştir
-            header = re.sub(r'OSMemory::SetPermission\((.*?),\s*(.*?),\s*kReadExecute\)', r'mprotect(\1, \2, PROT_READ | PROT_EXEC) == 0', header)
-            
-            # kReadExecute kalmışsa onu da temizle
+            header = header.replace('!OSMemory::SetPermission(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC))', 'mprotect(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC)) != 0')
+            header = header.replace('OSMemory::SetPermission(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC))', 'mprotect(page, sysconf(_SC_PAGESIZE), (PROT_READ | PROT_EXEC)) == 0')
             header = header.replace('kReadExecute', '(PROT_READ | PROT_EXEC)')
+            header = header.replace('OSMemory::SetPermission(', 'mprotect(')
+            header = header.replace('OSMemory', '/*OSMemory*/') 
                 
             with open(header_path, 'w') as f:
                 f.write(header)
-            print("Header patched successfully.")
+            print("Header patched line by line.")
         EOF
 
         python3 patch.py
